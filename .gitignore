@@ -1,0 +1,32 @@
+# Node dependencies
+node_modules/
+
+# Secrets and local SAM config (may contain MONGO_URI / credentials)
+.env
+.env.*
+!.env.example
+samconfig.toml
+
+# AWS SAM packaged artifacts
+.aws-sam/
+
+# Rust build output (includes the arm64 bootstrap; rebuild with `cargo lambda build --release --arm64`)
+rust/target/
+
+# Benchmark output
+tools/results.json
+/results.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Python (SAM CLI helpers)
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
