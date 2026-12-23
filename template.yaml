@@ -1,0 +1,65 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Node.js vs Rust on Lambda with MongoDB (same arch, memory, region)
+
+Parameters:
+  MongoUri:
+    Type: String
+    NoEcho: true
+  MemorySize:
+    Type: Number
+    Default: 512
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: !Ref MemorySize
+    Architectures: [arm64]
+    Environment:
+      Variables:
+        MONGO_URI: !Ref MongoUri
+
+Resources:
+  BenchHttpApi:
+    Type: AWS::Serverless::HttpApi
+
+  # GET /node?mode=light&id=1  (or ?mode=heavy&group=1)
+  NodeBench:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: bench-node
+      CodeUri: node/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Events:
+        GetNode:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BenchHttpApi
+            Path: /node
+            Method: GET
+
+  # GET /rust?mode=light&id=1  (or ?mode=heavy&group=1)
+  RustBench:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: bench-rust
+      CodeUri: rust/target/lambda/bench-rust/
+      Handler: bootstrap
+      Runtime: provided.al2023
+      Events:
+        GetRust:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BenchHttpApi
+            Path: /rust
+            Method: GET
+
+Outputs:
+  NodeEndpoint:
+    Description: HTTP GET endpoint for the Node function (query params mode, id, group)
+    Value: !Sub "https://${BenchHttpApi}.execute-api.${AWS::Region}.amazonaws.com/node"
+
+  RustEndpoint:
+    Description: HTTP GET endpoint for the Rust function (query params mode, id, group)
+    Value: !Sub "https://${BenchHttpApi}.execute-api.${AWS::Region}.amazonaws.com/rust"
