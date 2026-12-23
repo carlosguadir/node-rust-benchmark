@@ -1,0 +1,6 @@
+{
+  "name": "bench-node",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": { "mongodb": "^6.10.0" }
+}
