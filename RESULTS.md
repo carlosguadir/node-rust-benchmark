@@ -62,9 +62,11 @@ client-observed p50 (wall-clock time around the `Invoke` call, including network
   single-environment warm latency, not throughput under concurrency.
 - **Atlas tier not controlled.** A free/shared tier has noisy neighbors; both functions see the
   same cluster, so the comparison is fair, but absolute numbers are noisier than a dedicated tier.
-- **Rust heavy path is slightly handicapped.** The Rust handler builds a `serde_json::Value` via
-  `json!` before serializing, adding allocations that Node's direct `JSON.stringify` does not
-  have. Fixing this would likely widen Rust's heavy advantage.
+- **Heavy numbers predate the Rust serialization fix.** The benchmarked Rust build constructed a
+  `serde_json::Value` via `json!` before serializing, adding allocations that Node's direct
+  `JSON.stringify` does not have. The handler has since been changed to serialize a derived
+  `Serialize` struct directly; re-running the heavy scenario would likely widen Rust's advantage
+  further.
 - **Cold-start forcing method.** Fresh environments are created by updating environment variables.
   This reliably forces a new execution environment, but it is slower and more API-heavy than
   publishing a new function version for each cold sample.
@@ -108,9 +110,9 @@ users will not notice which language serves the request.
 
 **Warm, CPU-bound work: a consistent but modest Rust edge.** Rust is ~10% faster at p50 and ~16%
 faster at p95, with a visibly better tail. This is in line with the caveat that 512 MB gives only
-~0.3 vCPU, shared between the same MongoDB fetch and BSON decoding work; the extra `json!` copy on
-the Rust side also narrows the gap. This is a scenario worth re-running at 1 full vCPU before
-drawing firm conclusions.
+~0.3 vCPU, shared between the same MongoDB fetch and BSON decoding work; the benchmarked Rust build
+also copied the documents through an intermediate `json!` value, which narrows the gap. This is a
+scenario worth re-running at 1 full vCPU before drawing firm conclusions.
 
 **Tail behavior.** Node's relative tail is fatter: for warm/light, p95/p50 is ~2.6× on Node vs
 ~1.4× on Rust (11.57 vs 4.42 ms, 3.86 vs 2.79 ms), consistent with V8 GC and JIT effects. Rust's
@@ -159,8 +161,9 @@ Takeaways:
    CPU-bound heavy gap grows when CPU is no longer throttled.
 3. **Repeat the whole run 3 times at different times of day** and report ranges or bootstrap
    confidence intervals; raise `COLD` to 50+ so p95 is more stable.
-4. **Fix the Rust heavy serialization path** (use a derived `Serialize` struct over `&[Document]`
-   instead of `json!` + `Value`) and re-measure for a fairer CPU comparison.
+4. **Re-deploy and re-measure the heavy scenario after the Rust serialization fix.** The handler
+   now serializes a derived `Serialize` struct directly over `&[Document]` instead of `json!` +
+   `Value`; re-run to see how much of the ~10% heavy gap remains.
 5. **Test concurrency.** Pre-warm N environments and run 10–50 parallel invocations to measure
    throughput and latency under load, not just single-stream warm latency.
 6. **Separate init from handler time** in cold starts and compare `PublishVersion` + `Qualifier`
